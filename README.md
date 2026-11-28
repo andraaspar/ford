@@ -36,7 +36,7 @@ dart run tool/import_obsidian.dart <source-folder> [<target-folder>]
 
 ## Requirements
 
-- Flutter SDK (stable, 3.47)
+- Flutter SDK (stable, 3.50.1)
 - JDK 17
 - Android SDK with `platform-tools`, which provides `adb`
 - On the phone: USB debugging turned on, with this computer allowed
