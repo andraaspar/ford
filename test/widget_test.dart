@@ -58,25 +58,20 @@ void main() {
       );
     });
 
-    testWidgets('tapping a remark collapses it to one line', (tester) async {
-      await tester.pumpWidget(
-        _app(
-          ChapterView(
-            editor: ChapterEditor(
-              Chapter([
-                Segment(id: 'row01', source: 'One', remark: 'first\nsecond'),
-              ]),
-            ),
-          ),
-        ),
+    testWidgets('a single tap on a remark opens it for editing', (
+      tester,
+    ) async {
+      final editor = ChapterEditor(
+        Chapter([Segment(id: 'row01', source: 'One', remark: 'first\nsecond')]),
       );
-      final remark = find.textContaining('first');
-      final expanded = tester.getSize(remark).height;
+      await tester.pumpWidget(_app(ChapterView(editor: editor)));
 
-      await tester.tap(remark);
+      await tester.tap(find.textContaining('first'));
       await tester.pump();
 
-      expect(tester.getSize(remark).height, lessThan(expanded));
+      expect(editor.active?.rowId, 'row01');
+      expect(editor.active?.field, Field.remark);
+      expect(find.byType(TextField), findsOneWidget);
     });
 
     testWidgets('restores the saved row and reports new positions', (

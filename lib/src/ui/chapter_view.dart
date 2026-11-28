@@ -39,7 +39,6 @@ class _ChapterViewState extends State<ChapterView> {
 
   final _scroll = ItemScrollController();
   final _positions = ItemPositionsListener.create();
-  final _collapsedRemarks = <String>{};
 
   late final int _initialIndex;
   late final double _initialAlignment;
@@ -185,12 +184,6 @@ class _ChapterViewState extends State<ChapterView> {
     }
   }
 
-  void _toggleRemark(String id) {
-    setState(() {
-      if (!_collapsedRemarks.remove(id)) _collapsedRemarks.add(id);
-    });
-  }
-
   void _addFirstRow() {
     _editor.insertBlank(0);
     _editor.activate(_editor.chapter.segments.first.id, Field.source);
@@ -233,13 +226,7 @@ class _ChapterViewState extends State<ChapterView> {
       ),
       itemBuilder: (context, index) {
         final segment = chapter.segments[index];
-        return RowTile(
-          editor: _editor,
-          segment: segment,
-          isTitle: index == 0,
-          remarkCollapsed: _collapsedRemarks.contains(segment.id),
-          onToggleRemark: () => _toggleRemark(segment.id),
-        );
+        return RowTile(editor: _editor, segment: segment, isTitle: index == 0);
       },
     );
   }
@@ -252,15 +239,11 @@ class RowTile extends StatelessWidget {
     required this.editor,
     required this.segment,
     required this.isTitle,
-    required this.remarkCollapsed,
-    required this.onToggleRemark,
   });
 
   final ChapterEditor editor;
   final Segment segment;
   final bool isTitle;
-  final bool remarkCollapsed;
-  final VoidCallback onToggleRemark;
 
   void _activate(Field field, int offset) =>
       editor.activate(segment.id, field, offset: offset);
@@ -302,13 +285,7 @@ class RowTile extends StatelessWidget {
                 _Remark(
                   text: segment.remark,
                   mark: mark?.field == Field.remark ? mark : null,
-                  // A remark being read while its row is edited stays open, and
-                  // so does one holding a match.
-                  collapsed:
-                      remarkCollapsed &&
-                      active == null &&
-                      mark?.field != Field.remark,
-                  onTap: onToggleRemark,
+                  onTapAt: (offset) => _activate(Field.remark, offset),
                 ),
               Divider(height: 1, thickness: 1, color: colors.outlineVariant),
             ],
@@ -375,6 +352,28 @@ class RowTile extends StatelessWidget {
 
 const _cellPadding = EdgeInsets.symmetric(horizontal: 8, vertical: 4);
 
+/// The offset in [text] that was tapped at [position] in a box of the given
+/// [padding] around it.
+int _textOffsetAt(
+  BuildContext context,
+  String text,
+  TextStyle? style,
+  EdgeInsets padding,
+  Offset position,
+) {
+  final painter = TextPainter(
+    text: TextSpan(
+      text: text,
+      style: DefaultTextStyle.of(context).style.merge(style),
+    ),
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+  )..layout(maxWidth: context.size!.width - padding.horizontal);
+  final offset = painter.getPositionForOffset(position - padding.topLeft);
+  painter.dispose();
+  return offset.offset;
+}
+
 class _Cell extends StatelessWidget {
   const _Cell({
     required this.text,
@@ -392,27 +391,19 @@ class _Cell extends StatelessWidget {
   /// Called with the text offset that was tapped.
   final ValueChanged<int> onTapAt;
 
-  int _offsetAt(BuildContext context, Offset position) {
-    final painter = TextPainter(
-      text: TextSpan(
-        text: text,
-        style: DefaultTextStyle.of(context).style.merge(style),
-      ),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-    )..layout(maxWidth: context.size!.width - _cellPadding.horizontal);
-    final offset = painter.getPositionForOffset(
-      position - _cellPadding.topLeft,
-    );
-    painter.dispose();
-    return offset.offset;
-  }
-
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTapUp: (details) => onTapAt(_offsetAt(context, details.localPosition)),
+      onTapUp: (details) => onTapAt(
+        _textOffsetAt(
+          context,
+          text,
+          style,
+          _cellPadding,
+          details.localPosition,
+        ),
+      ),
       child: ColoredBox(
         color: background ?? Colors.transparent,
         child: Padding(
@@ -701,39 +692,46 @@ class _RemarkEditor extends StatelessWidget {
   }
 }
 
+/// A remark being read. A tap opens it for editing where it was tapped.
 class _Remark extends StatelessWidget {
-  const _Remark({
-    required this.text,
-    required this.collapsed,
-    required this.onTap,
-    this.mark,
-  });
+  const _Remark({required this.text, required this.onTapAt, this.mark});
 
   final String text;
-  final bool collapsed;
   final TextMark? mark;
-  final VoidCallback onTap;
+
+  /// Called with the offset in [text] that was tapped.
+  final ValueChanged<int> onTapAt;
+
+  static const _marker = '💬 ';
 
   @override
   Widget build(BuildContext context) {
-    const marker = '💬 ';
     final mark = this.mark;
-    return InkWell(
-      onTap: onTap,
+    final style = _remarkStyle(Theme.of(context));
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapUp: (details) {
+        final offset = _textOffsetAt(
+          context,
+          '$_marker$text',
+          style,
+          _remarkPadding,
+          details.localPosition,
+        );
+        onTapAt((offset - _marker.length).clamp(0, text.length));
+      },
       child: Padding(
         padding: _remarkPadding,
         child: Text.rich(
           mark == null
-              ? TextSpan(text: '$marker$text')
+              ? TextSpan(text: '$_marker$text')
               : highlightedSpan(
                   context,
-                  '$marker$text',
-                  marker.length + mark.start,
-                  marker.length + mark.end,
+                  '$_marker$text',
+                  _marker.length + mark.start,
+                  _marker.length + mark.end,
                 ),
-          maxLines: collapsed ? 1 : null,
-          overflow: collapsed ? TextOverflow.ellipsis : null,
-          style: _remarkStyle(Theme.of(context)),
+          style: style,
         ),
       ),
     );
