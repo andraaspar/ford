@@ -7,6 +7,7 @@ Your work is stored as plain text files in a folder you choose, not inside the a
 ## What it does
 
 - **Rows:** a chapter is a list of rows, each holding a source paragraph, its translation and an optional remark. Rows can be split, merged, inserted, deleted, and moved within a chapter or to another one.
+- **Copying text:** one side of the selected rows can be copied as running text. Rows next to each other are joined into one paragraph with spaces, a blank row starts a new paragraph on a new line, and two or more blank rows split sections with a `* * *` line.
 - **Editing:** tap text to edit it. Changes are saved automatically, with undo and redo.
 - **Chapters and folders:** chapters can be organized in nested folders, which you can create, rename, reorder, move and delete in the app. A chapter's first row is its title, and a folder is named after the first row of its first file.
 - **Search:** exact text search, optionally matching case, across the source, the translation or the remarks. It can cover one chapter, a folder or a selection, and tapping a result jumps to the highlighted match.

@@ -8,6 +8,8 @@ import '../folders/root_watch.dart';
 import '../editing/chapter_autosaver.dart';
 import '../editing/chapter_editor.dart';
 import '../model/chapter_format.dart';
+import '../model/plain_text.dart';
+import '../model/segment.dart';
 import '../search/text_search.dart';
 import '../settings/app_settings.dart';
 import 'chapter_view.dart';
@@ -540,6 +542,24 @@ class _ChapterScreenState extends State<ChapterScreen>
     );
   }
 
+  /// Copies one side of the selected rows as running text.
+  Future<void> _copySelected(ChapterEditor editor, Side side) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final text = plainText(editor.selectedRows, side);
+    final what = side == Side.source ? 'source' : 'translation';
+    final count = rowCountLabel(editor.selectedCount);
+    if (text.isEmpty) {
+      messenger.showSnackBar(
+        SnackBar(content: Text('The selected rows have no $what text')),
+      );
+      return;
+    }
+    await Clipboard.setData(ClipboardData(text: text));
+    messenger.showSnackBar(
+      SnackBar(content: Text('Copied the $what of $count')),
+    );
+  }
+
   PreferredSizeWidget _selectionBar(
     ChapterEditor editor,
     ChapterAutosaver saver,
@@ -552,6 +572,15 @@ class _ChapterScreenState extends State<ChapterScreen>
       ),
       title: Text('${editor.selectedCount} selected'),
       actions: [
+        PopupMenuButton<Side>(
+          tooltip: 'Copy text',
+          icon: const Icon(Icons.content_copy),
+          onSelected: (side) => unawaited(_copySelected(editor, side)),
+          itemBuilder: (context) => const [
+            PopupMenuItem(value: Side.source, child: Text('Copy source')),
+            PopupMenuItem(value: Side.target, child: Text('Copy translation')),
+          ],
+        ),
         IconButton(
           tooltip: 'Move up',
           icon: const Icon(Icons.arrow_upward),
